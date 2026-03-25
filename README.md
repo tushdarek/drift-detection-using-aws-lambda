@@ -1,264 +1,186 @@
-# Infrastructure Drift Detection and Automated Remediation using Terraform and AWS Lambda
-## Project Overview
-In modern cloud environments, organizations follow Infrastructure as Code (IaC) to manage infrastructure using tools like Terraform. However, engineers sometimes make manual changes directly from the AWS Console, which leads to configuration drift.
+# Infrastructure Drift Detection and Automated Remediation using Terraform & AWS Lambda
 
-Configuration drift occurs when the actual infrastructure state differs from the Terraform-defined state.
+## 📌 Project Overview
 
-This project demonstrates how to:
-* Detect infrastructure drift
-* Automatically remediate the drift
-* Restore infrastructure to the approved Terraform state
+This project demonstrates how to detect and automatically remediate infrastructure drift in AWS using:
 
-The system uses Terraform, AWS Config, AWS Lambda, and CloudWatch Logs to build an automated drift detection and remediation workflow.
+- Terraform (Infrastructure as Code)
+- AWS Lambda (Auto Remediation)
+- EventBridge (Scheduled Trigger)
+- CloudWatch Logs (Monitoring)
 
----
-### Problem Statement
-
-Organizations enforce Infrastructure as Code policies, but manual changes made in the AWS Console can cause inconsistencies.
-
-**Example:**
-
-Terraform Configuration:
-* Security Group allows **Port 80**
-
-Manual Change:
-* Engineer adds **Port 22**
-
-This results in **Infrastructure Drift.**
-
-The system must:
-1) Detect the drift
-2) Automatically restore the infrastructure to the correct Terraform state
+Configuration drift occurs when manual changes are made in AWS that differ from Terraform-defined infrastructure.
 
 ---
 
-## Architecture
+## 🏗️ Architecture
 
-![](./img/Architecture.png)
+![Architecture](images/Architecture.png)
 
----
+### 🔁 Workflow
 
-## Technologies Used
-
-| Technology         | Purpose                     |
-| ------------------ | --------------------------- |
-| Terraform          | Infrastructure provisioning |
-| AWS EC2            | Compute instance            |
-| AWS Security Group | Network access control      |
-| AWS S3             | Storage resource            |
-| AWS Lambda         | Automated remediation       |
-| AWS Config         | Drift detection             |
-| CloudWatch Logs    | Logging and monitoring      |
-| AWS CLI            | Infrastructure interaction  |
+1. Terraform provisions infrastructure
+2. Manual changes introduce drift
+3. EventBridge triggers Lambda periodically
+4. Lambda detects drift
+5. Lambda restores correct configuration
+6. Logs are stored in CloudWatch
 
 ---
-### Infrastructure Provisioned using Terraform
-The following resources are created using Terraform:
-* EC2 Instance
-* Security Group
-* S3 Bucket
 
-![](./img/Screenshot%20EC2.png)
+## ⚙️ Infrastructure Provisioned (Terraform)
 
-Example Terraform Resources:
-* `aws_instance `
-* `aws_security_group `
-* `aws_s3_bucket `
-
----
-## Project Setup
- **1. Clone the Repository**
-```
-git clone https://github.com/your-username/terraform-drift-detection.git
-cd terraform-drift-detection
-```
-**2. Install Terraform**
-```
-wget https://releases.hashicorp.com/terraform/1.7.5/terraform_1.7.5_linux_amd64.zip
-unzip terraform_1.7.5_linux_amd64.zip
-sudo mv terraform /usr/local/bin/
-```
-Check version:
-```
-terraform --version
-```
-
-![](./img/Screenshot%20terraform%20install.png)
-
-**3. Install AWS CLI**
-```
-curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
-unzip awscliv2.zip
-sudo ./aws/install
-```
-Verify:
-```
-aws --version
-```
-**4. Configure AWS CLI**
-```
-aws configure
-```
-Enter:
-```
-AWS Access Key
-AWS Secret Key
-Region: ap-south-1
-Output: json
-```
----
-
-### Deploy Infrastructure
-Initialize Terraform:
-```
-terraform init
-```
-
-![](./img/Screenshot%20init.png)
-
-Check execution plan:
-```
-terraform plan
-```
-Deploy infrastructure:
-```
-terraform apply
-```
-
-![](./img/Screenshot%20apply.png)
+![Infrastructure Created](images/infrastructure%20created%20using%20terraform.png)
 
 Resources created:
-* EC2 Instance
-* Security Group
-* S3 Bucket
+- EC2 Instance
+- Security Group
+- S3 Bucket
 
 ---
-### Simulating Infrastructure Drift
-To simulate drift:
-1) Go to AWS Console
-2) Open Security Groups
-3) Select the Terraform-created security group
-4) Add a new rule:
-```
-Port 80 (HTTP)
-Source: 0.0.0.0/0
-```
-![](./img/Screenshot%20HTTP.png)
 
-5) Modify EC2 tag from:
-```
-Environment = prod
-```
+## 🧪 Drift Simulation
 
-![](./img/Screenshot%20prod.png)
+### 🔴 EC2 Tag Drift
 
-to 
+![EC2 Tags Before](images/ec2-tags%20before%20remediation.png)
+
+Manual change:
+
 ```
 Environment = dev
 ```
 
-![](./img/Screenshot%20dev.png)
+---
 
-This creates Configuration Drift.
+### 🔴 Security Group Drift
+
+![SG Before](images/sg%20before%20remediation.png)
+
+Manual change:
+- Added port 80 (HTTP)
+- Opened access to `0.0.0.0/0`
 
 ---
-### Detecting Drift
-Run:
-```
-terraform plan
-```
-Terraform will detect the drift and show differences between:
-* Current infrastructure
-* Terraform configuration
 
-Example output:
+## 🔍 Drift Detection
+
+Drift is detected using:
+
+- AWS EventBridge (Scheduled rule)
+- Lambda function execution
+
+![EventBridge Rule](images/drift-check-rule.png)
+
+---
+
+## ⚡ Lambda Auto Remediation
+
+![Lambda Function](images/lambda%20function.png)
+
+Lambda performs:
+- Detect EC2 tag mismatch
+- Restore correct tags
+- Remove unwanted security group rules
+- Reapply correct rule (port 22)
+
+---
+
+## 🔄 Remediation Results
+
+### ✅ EC2 Tags Restored
+
+![EC2 Tags After](images/ec2-tags-after%20remedy.png)
+
+Correct state:
+
 ```
-~ security_group rule changed
-~ EC2 tag modified
+Environment = prod
 ```
 
 ---
-### Automated Drift Detection
 
-AWS Config continuously monitors infrastructure resources and detects configuration changes such as:
-* Security group rule modification
-* EC2 configuration changes
+### ✅ Security Group Fixed
 
+![SG After](images/sg%20after%20remedy.png)
 
-![](./img/Screenshot%20(380).png)
-
-When drift is detected, AWS Config triggers the remediation workflow.
+Correct state:
+- Only port 22 allowed
 
 ---
-### Lambda Auto Remediation
 
-![](./img/Screenshot%20lambda.png)
+## 📊 Logging & Monitoring
 
-An AWS Lambda function is used to automatically restore infrastructure to the Terraform-defined state.
+All actions are logged in:
 
-Lambda workflow:
-```
-Drift Detected
-       │
-       ▼
-Lambda Triggered
-       │
-       ▼
-Execute Terraform Apply
-       │
-       ▼
-Infrastructure Restored
-```
+- Amazon CloudWatch Logs
 
-![](./img/Screenshot%20lambdacode.png)
+Example logs:
 
-Example Lambda Logic:
-* Detect drift event
-* Execute remediation process
-* Log activity to CloudWatch
-
----
-### Logging and Monitoring
-
-All events are logged in:
-
-**Amazon CloudWatch Logs**
-
-![](./img/Screenshot%20cloudwatch.png)
-
-Logs include:
-* Drift detection events
-* Lambda execution logs
-* Remediation status
-
-Example log:
 ```
 Drift detected
-Running remediation
-Infrastructure restored successfully
+Restoring EC2 tags
+Security group corrected
+Remediation successful
 ```
----
-### Proof of Drift Detection
-The following evidence is captured:
-1) Terraform infrastructure deployment
-2) Manual modification of security group rule
-3) Terraform plan showing drift
-4) Lambda execution logs
-5) Infrastructure restored automatically
 
 ---
-## Key Learning Outcomes
 
-This project demonstrates:
-* Infrastructure as Code using Terraform
-* Cloud configuration monitoring
-* Automated infrastructure remediation
-* Serverless automation using AWS Lambda
-* Cloud monitoring using CloudWatch
+## 🚀 How to Run the Project
+
+### 1. Initialize Terraform
+```bash
+terraform init
+```
+
+### 2. Deploy Infrastructure
+```bash
+terraform apply
+```
+
+### 3. Create Lambda (Manually)
+- Paste `lambda_function.py` code
+- Attach required IAM permissions
+
+### 4. Create EventBridge Rule
+- Schedule: `rate(5 minutes)`
+- Target: Lambda
+
+### 5. Simulate Drift
+- Modify EC2 tag → `prod` → `dev`
+- Add SG rule → Port 80
+
+### 6. Observe Auto Remediation
+- Wait for Lambda execution
+- Check CloudWatch logs
 
 ---
-## Conclusion
 
-This project provides a practical implementation of Infrastructure Drift Detection and Automated Remediation using Terraform and AWS services.
+## 📦 Project Deliverables
 
-By combining AWS Config, Lambda, and Terraform, organizations can ensure that their infrastructure remains consistent with the approved Infrastructure as Code configuration.
+- ✅ Terraform code
+- ✅ Lambda function
+- ✅ Drift simulation proof
+- ✅ Remediation proof
+- ✅ CloudWatch logs
+- ✅ Architecture diagram
+
+---
+
+## 🧠 Key Learnings
+
+- Infrastructure as Code (Terraform)
+- Drift detection strategies
+- Automated remediation using Lambda
+- AWS Event-driven architecture
+- Cloud monitoring with CloudWatch
+
+---
+
+## 🎯 Conclusion
+
+This project ensures infrastructure consistency by:
+
+- Detecting unauthorized changes
+- Automatically restoring approved configurations
+- Maintaining compliance with Infrastructure as Code principles
